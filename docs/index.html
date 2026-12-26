@@ -424,55 +424,56 @@ function pxOfLam(ax, lam) {               // หาพิกเซลของ �
   return null;
 }
 function mainSvg(r) {
-  const sp = r.sensor_profile, Nx = sp.values.length, W = 1200, H = 430, L = 64, R = 20, T = 56, B = 52;
-  const gmax = Math.max(...sp.values) || 1, YMAX = 1.42;
-  const X = (x) => L + (x / Nx) * (W - L - R), Y = (y) => T + (1 - y / YMAX) * (H - T - B);
-  const o = [];
-  // เส้นตาราง + แกนล่าง (พิกเซล)
-  const sx = niceStep(Nx, 8);
-  for (let t = 0; t <= Nx; t += sx) o.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="${GRID}"/>`,
-    `<line x1="${X(t)}" x2="${X(t)}" y1="${H - B}" y2="${H - B + 4}" stroke="${AXIS}"/><text x="${X(t)}" y="${H - B + 17}" text-anchor="middle">${t}</text>`);
-  for (let y = 0; y <= 1.0001; y += 0.2) o.push(`<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="${GRID}"/>`,
-    `<text x="${L - 6}" y="${Y(y) + 4}" text-anchor="end">${y.toFixed(1)}</text>`);
-  // แกนบน (λ จาก S7)
-  const ax = r.s7_axis, lams = ax.lam_nm, lmin = Math.min(...lams), lmax = Math.max(...lams), sl = niceStep(lmax - lmin, 10);
-  for (let l = Math.ceil(lmin / sl) * sl; l <= lmax; l += sl) {
-    const x = pxOfLam(ax, l); if (x === null) continue;
-    o.push(`<line x1="${X(x)}" x2="${X(x)}" y1="${T}" y2="${T - 4}" stroke="${AXIS}"/><text x="${X(x)}" y="${T - 8}" text-anchor="middle">${+l.toFixed(3)}</text>`);
+  const sp = r.sensor_profile, ax = r.s7_axis, a = ax.lam_nm, n = a.length;
+  const nm = px => {
+    const t = px - ax.px0, i = Math.max(0, Math.min(n - 2, Math.floor(t)));
+    return a[i] + (t - i) * (a[i + 1] - a[i]);
+  };
+  const lo = Math.min(nm(0), nm(n)), hi = Math.max(nm(0), nm(n));
+  const X = w => 72 + 1100 * (w - lo) / (hi - lo), P = px => X(nm(px));
+  const max = Math.max(...sp.values) || 1, peaks = [];
+  for (const pl of sp.per_line) {
+    const k = pl.values.reduce((best, v, i) => v > pl.values[best] ? i : best, 0);
+    if (pl.values[k] > 0) peaks.push({x:P(k + .5), w:a[k], v:sp.values[k]/max, pl});
   }
-  o.push(`<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="${AXIS}"/>`);
-  // เส้นประ S3
-  for (const p of r.peaks) if (p.S3_px !== null) o.push(`<line x1="${X(p.S3_px)}" x2="${X(p.S3_px)}" y1="${Y(1.0)}" y2="${H - B}" stroke="${S3COL}" stroke-width="0.8" stroke-dasharray="4 3"/>`);
-  // โปรไฟล์รายเส้น (Optiland) สีตาม λ
-  const tops = [];
-  sp.per_line.forEach((pl) => {
-    const v = pl.values, nz = v.map((x, i) => x > 0 ? i : -1).filter(i => i >= 0);
-    if (!nz.length) return;
-    const a = Math.max(0, nz[0] - 1), b = Math.min(Nx, nz[nz.length - 1] + 2), seg = v.slice(a, b).map(x => x / gmax);
-    o.push(`<path d="${stairs(seg, a, X, Y)}" fill="none" stroke="${lamCss(pl.lam_nm)}" stroke-width="1.3"/>`);
-    let k = a; for (let i = a; i < b; i++) if (v[i] > v[k]) k = i;
-    tops.push({ x: X(k + 0.5), y: Y(v[k] / gmax), text: `${pl.label} ${pl.lam_nm}`, tcol: lamText(pl.lam_nm) });
-  });
-  // ป้ายชื่อ: แถวต่ำสุดที่ไม่ทับป้ายอื่น (ป้ายในแถวสูงกว่าอยู่เหนือเส้นนำของแถวต่ำกว่าเสมอ)
-  tops.sort((p, q) => p.x - q.x);
-  const rows = [], ROW = 15, CW = 6.6;
-  for (const t of tops) {
-    const w = t.text.length * CW + 6, x0 = t.x - w / 2, x1 = t.x + w / 2;
-    let k = 0; while ((rows[k] || []).some(([a, b]) => !(x1 < a || x0 > b))) k++;
-    (rows[k] = rows[k] || []).push([x0, x1]);
-    const ly = Math.min(...tops.map(q => q.y)) - 8 - k * ROW;
-    o.push(`<line x1="${t.x}" x2="${t.x}" y1="${t.y - 2}" y2="${ly + 3}" stroke="#aaa" stroke-width="0.6"/>`,
-      `<text x="${t.x}" y="${ly}" text-anchor="middle" style="fill:${t.tcol};font-weight:600">${esc(t.text)}</text>`);
+  const lanes = [];
+  for (const p of peaks.sort((a,b) => a.x-b.x)) {
+    p.cx = Math.max(119, Math.min(1125, p.x));
+    let j = 0;
+    while (lanes[j] > p.cx - 100) j++;
+    lanes[j] = p.cx;
+    p.row = j;
   }
-  // ชื่อแกน + คำอธิบายสัญลักษณ์
-  o.push(`<text x="${(W + L - R) / 2}" y="${H - 12}" text-anchor="middle">ตำแหน่ง x บนเซนเซอร์ (พิกเซล)</text>`,
-    `<text x="${(W + L - R) / 2}" y="${16}" text-anchor="middle">ความยาวคลื่น (nm) — จาก S7 ด้วย θc = ${ax.params.theta_c_deg}°, F = ${ax.params.F_mm} mm, xc = ${ax.params.xc_px} px</text>`,
-    `<text transform="translate(16 ${(H - B + T) / 2}) rotate(-90)" text-anchor="middle">ความเข้มสัมพัทธ์ (ปรับให้พีคสูงสุด = 1)</text>`);
-  const lx = W - R - 330, ly = H - B - 44;
-  o.push(`<rect x="${lx}" y="${ly}" width="322" height="38" fill="#fff" stroke="${GRID}"/>`,
-    `<line x1="${lx + 10}" x2="${lx + 34}" y1="${ly + 13}" y2="${ly + 13}" stroke="#000" stroke-width="1.3"/><text x="${lx + 40}" y="${ly + 17}">โปรไฟล์จาก Optiland (histogram 1 px, สีตาม λ)</text>`,
-    `<line x1="${lx + 10}" x2="${lx + 34}" y1="${ly + 29}" y2="${ly + 29}" stroke="${S3COL}" stroke-width="0.8" stroke-dasharray="4 3"/><text x="${lx + 40}" y="${ly + 33}">ตำแหน่งที่ทำนายจากสมการ S3</text>`);
-  return { w: W, h: H, body: o.join("") };
+  const top = 62 + 36 * lanes.length, base = top + 285, Y = v => base - 285 * v;
+  const stops = [[350,'#432086'],[405,'#9238ff'],[440,'#263cff'],[470,'#008aff'],[490,'#00d9f5'],[510,'#00e9a1'],[532,'#10e944'],[550,'#87e611'],[580,'#ffdc00'],[610,'#ff7800'],[645,'#ff2420'],[750,'#851835']];
+  const o = [`<defs><linearGradient id="spectrumNm" gradientUnits="userSpaceOnUse" x1="${X(350)}" x2="${X(750)}">${stops.map(([w,c])=>`<stop offset="${(w-350)/400}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+    <g fill="#253d53" font-size="15" text-anchor="middle">
+    <text x="72" y="22" text-anchor="start" font-weight="600">ความเข้มสัมพัทธ์</text>
+    <text x="1172" y="22" text-anchor="end" font-size="14">Optiland · สีตามความยาวคลื่น   /   เส้นประ S3   /   ป้ายเหลือง λ จาก S7 ณ ยอดรายเส้น</text>`];
+  const step = niceStep(hi-lo, 16);
+  for (let i=Math.ceil(lo/step); i*step<=hi; i++) {
+    const x=X(i*step);
+    o.push(`<path d="M${x} 36V${base}" stroke="#e3eaf1"/><text x="${x}" y="${base+27}">${+(i*step).toFixed(4)}</text>`);
+  }
+  for(let i=0;i<=5;i++){
+    const y=Y(i/5);
+    o.push(`<path d="M72 ${y}H1172" stroke="#ccd8e4"/><text x="47" y="${y+5}">${(i/5).toFixed(1)}</text>`);
+  }
+  o.push(`<path d="${stairs(sp.values.map(v=>v/max),0,P,Y)}Z" fill="url(#spectrumNm)" stroke="#17283f" stroke-width="1.05"/>
+    <rect x="72" y="${base+2}" width="1100" height="5" fill="url(#spectrumNm)"/>
+    <text x="622" y="${base+58}" font-size="18" font-weight="600">ความยาวคลื่น λ (nm)</text>`);
+  for(const p of r.peaks) if(p.S3_px!=null && p.S3_px>=0 && p.S3_px<=n)
+    o.push(`<path d="M${P(p.S3_px)} ${top}V${base}" stroke="#586276" stroke-dasharray="4 4"/>`);
+  for(const {x,cx,row,v,w,pl} of peaks){
+    const y=top-43-row*36;
+    o.push(`<g><title>${esc(pl.label)} ${pl.lam_nm} nm · S7 ${w.toFixed(2)} nm · I = ${v.toFixed(4)}</title>
+      <path d="M${x} ${Y(v)}L${cx} ${y+26}" stroke="#536375"/>
+      <circle cx="${x}" cy="${Y(v)}" r="2.6" fill="#14243b"/>
+      <rect x="${cx-47}" y="${y}" width="94" height="26" rx="6" fill="#ffe459" stroke="#6c5817"/>
+      <text x="${cx}" y="${y+18}" fill="#172133" font-weight="700">${w.toFixed(2)} nm</text></g>`);
+  }
+  o.push('</g>');
+  return {w:1200,h:base+76,body:o.join(''),lo,hi};
 }
 function zoomSvg(z, gmax) {
   const W = 290, H = 226, L = 44, R = 10, T = 40, B = 52, n = z.values.length;
@@ -502,12 +503,23 @@ const zSorted = (r) => [...r.zooms].sort((a, b) => a.lam_nm - b.lam_nm);
 function drawPlot(r) {
   const gmax = Math.max(...r.sensor_profile.values) || 1;
   const m = mainSvg(r), ord = (r.params_used.m > 0 ? "+" : "") + r.params_used.m;
-  $("plot").innerHTML = `<h3>ภาพบนเซนเซอร์ (อันดับ ${ord}) — ทั้งเซนเซอร์ 0–${r.sensor_profile.values.length} px</h3>
+  $("plot").innerHTML = `<h3>สเปกตรัมจาก Optiland (อันดับ ${ord}) · ความยาวคลื่น (nm)</h3>
   <p class="muted small">${esc(r.sensor_profile.method)}</p>
   <div class="scroll">${svgWrap(m, 'class="plotsvg" preserveAspectRatio="xMinYMin meet"').replace(`width="${m.w}" height="${m.h}"`, 'width="100%"')}</div>
+  <output id="nmRead">ชี้บนกราฟเพื่ออ่านค่า λ และความเข้มสัมพัทธ์</output>
   <h3>กราฟขยายรายเส้น (±${r.zooms.length ? (r.zooms[0].values.length - 1) / 2 : 40} px รอบพีค)</h3>
   <div class="zooms">${zSorted(r).map(z => svgWrap(zoomSvg(z, gmax))).join("")}</div>
   <p class="muted small">เส้นสี = histogram ช่องละ 1 px (ค่าเดียวกับกราฟหลัก ไม่ปรับเรียบ) · เส้นดำแนวนอน = ช่วง FWHM ที่ระดับครึ่งความสูง · ● = centroid · เส้นประเทา = ตำแหน่งจาก S3 · FWHM (nm) = FWHM (px) × dλ/dx จาก chief ray ของ Optiland</p>`;
+  const plot = $("plot").querySelector(".plotsvg");
+  plot.style.minWidth = "850px";
+  plot.onpointermove = e => {
+    const x = new DOMPoint(e.clientX,e.clientY).matrixTransform(plot.getScreenCTM().inverse()).x;
+    if(x<72 || x>1172) return;
+    const w=m.lo+(x-72)*(m.hi-m.lo)/1100, a=r.s7_axis.lam_nm;
+    let k=0;
+    for(let i=1;i<a.length;i++) if(Math.abs(a[i]-w)<Math.abs(a[k]-w)) k=i;
+    $("nmRead").textContent = `λ = ${a[k].toFixed(2)} nm   ·   I = ${(r.sensor_profile.values[k]/gmax).toFixed(4)}`;
+  };
 }
 function compositeSvg(r) {     // กราฟหลัก + กราฟขยายทั้งหมดในภาพเดียว สำหรับ PNG
   const gmax = Math.max(...r.sensor_profile.values) || 1, m = mainSvg(r), zs = zSorted(r).map(z => zoomSvg(z, gmax));
