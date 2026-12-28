@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แบบจำลองติดตามรังสี เครื่องวัดสเปกตรัมแบบท่อ (เกรตติงซีดี) — Optiland</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #fafafa;
+    --line: #e3e3e3;
+    --line-strong: #c8c8c8;
+    --ink: #000000;
+    --muted: #666666;
+    --ok: #0a7a2f;
+    --bad: #b00020;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Sticky compact header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(4px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 10px 16px 0;
+  }
+  .header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+  }
+  .title-block h1 {
+    font-size: 16.5px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.3;
+  }
+  .title-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 2px 0 0;
+  }
+  .actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .sep {
+    width: 1px;
+    height: 18px;
+    background: var(--line);
+    margin: 0 2px;
+  }
+
+  /* Buttons & Inputs — crisp original lab style */
+  button {
+    font: inherit;
+    font-size: 12.5px;
+    border: 1px solid #999;
+    background: #fff;
+    color: #000;
+    padding: 4px 10px;
+    cursor: pointer;
+    line-height: 1.3;
+    border-radius: 2px;
+    transition: background 0.12s;
+  }
+  button:hover:not(:disabled) { background: #f2f2f2; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.primary { border-color: #000; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #000; color: #fff; }
+  button.small { padding: 2px 7px; font-size: 12px; }
+  input[type=text], input[type=number], select {
+    font: inherit;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid #ccc;
+    padding: 2px 6px;
+    width: 100%;
+    min-width: 72px;
+    background: #fff;
+    color: #000;
+    border-radius: 2px;
+  }
+  input.changed, select.changed { border-color: #000; background: #fcfcfc; font-weight: 600; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    margin-bottom: -1px;
+  }
+  .tab-btn {
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 400;
+    white-space: nowrap;
+    border-radius: 0;
+  }
+  .tab-btn:hover { color: #000; background: #f7f7f7; }
+  .tab-btn.active {
+    color: #000;
+    font-weight: 600;
+    border-bottom-color: #000;
+    background: #fff;
+  }
+  [hidden] { display: none !important; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 0 5px;
+    margin-left: 4px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    background: var(--surface);
+    border-radius: 2px;
+    font-weight: 600;
+  }
+
+  /* Main container */
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 12px 16px 36px;
+  }
+
+  /* Compact status bar & messages */
+  .meta-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .msg {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 6px 10px;
+    margin: 0 0 10px;
+    font-size: 12.5px;
+  }
+  .msg.err { border-color: var(--bad); color: var(--bad); background: #fff8f8; }
+
+  /* 3-card compact checks strip */
+  .checks-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .check-card {
+    border: 1px solid var(--line);
+    padding: 7px 10px;
+    background: #fff;
+  }
+  .check-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .check-detail {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pass { color: var(--ok); font-weight: 600; }
+  .fail { color: var(--bad); font-weight: 600; }
+
+  /* Panels */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Compact cards / sections */
+  .card {
+    border: 1px solid var(--line);
+    background: #fff;
+    margin-bottom: 12px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .card-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .card-controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 12px;
+  }
+  .card-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .card-body { padding: 8px 10px; }
+  .card-foot {
+    padding: 5px 10px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+    background: #fff;
+  }
+
+  /* 3D views */
+  .views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .view { border: 1px solid var(--line); background: #fff; }
+  .view .cap {
+    padding: 3px 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .view canvas {
+    display: block;
+    width: 100%;
+    height: 300px;
+    cursor: grab;
+  }
+  .view canvas:active { cursor: grabbing; }
+
+  /* Spectrum & zooms */
+  .scroll { overflow-x: auto; }
+  svg text { font-family: inherit; font-size: 12px; fill: #000; }
+  .zooms-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .zoom-item {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 2px;
+  }
+  .zoom-item svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Tables */
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 3px 7px;
+    text-align: left;
+    vertical-align: middle;
+  }
+  th { font-weight: 600; background: var(--surface); white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  tr.group td { font-weight: 600; background: var(--surface); color: #222; }
+  tbody tr:hover { background: #fbfbfb; }
+
+  /* Filter pills */
+  .pills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pill {
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--muted);
+    padding: 2px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .pill:hover { color: #000; background: #f4f4f4; }
+  .pill.active {
+    border-color: #000;
+    background: #000;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* Two-column layouts for compact tables */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .params-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+
+  /* Collapsible details (5.7 Sensitivity & CSV box) */
+  details.lab-details {
+    border: 1px solid var(--line);
+    background: #fff;
+    margin-bottom: 12px;
+  }
+  details.lab-details summary {
+    cursor: pointer;
+    padding: 7px 10px;
+    background: var(--surface);
+    font-weight: 600;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+  }
+  details.lab-details summary::-webkit-details-marker { display: none; }
+  details.lab-details summary::before {
+    content: "▸";
+    margin-right: 6px;
+    display: inline-block;
+    transition: transform 0.15s;
+  }
+  details.lab-details[open] summary::before { transform: rotate(90deg); }
+  details.lab-details[open] summary { border-bottom: 1px solid var(--line); }
+  .details-body { padding: 8px 10px; }
+
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .readout {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #000;
+    background: #fff;
+    border: 1px solid var(--line);
+    padding: 2px 8px;
+  }
+  .search-input { width: 180px !important; min-width: 140px !important; }
+  .table-scroll-y { max-height: 460px; overflow-y: auto; }
+
+  @media (max-width: 980px) {
+    .views, .grid-2, .params-layout { grid-template-columns: 1fr; }
+    .checks-strip { grid-template-columns: 1fr; }
+    .zooms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .zooms-grid { grid-template-columns: 1fr; }
+    .view canvas { height: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="header-row">
+      <div class="title-block">
+        <h1>แบบจำลองติดตามรังสี เครื่องวัดสเปกตรัมแบบท่อ (เกรตติงซีดี) — Optiland</h1>
+        <p class="title-sub">ตอนที่ 1: ช่องคิวเวตว่าง (อากาศ) ไม่มีเลนส์ในท่อหน้า · สมการ S1–S7 ใช้เทียบผลเท่านั้น <span id="versions"></span></p>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btnCompute">คำนวณ</button>
+        <button id="btnResetAll">คืนค่า default</button>
+        <span class="sep"></span>
+        <button id="csvPeaks" title="ดาวน์โหลดตารางพีคเป็น CSV">CSV พีค</button>
+        <button id="csvProfile" title="ดาวน์โหลดโปรไฟล์บนเซนเซอร์เป็น CSV">CSV โปรไฟล์</button>
+        <button id="pngPlot" title="บันทึกกราฟสเปกตรัมและกราฟขยายเป็น PNG">PNG กราฟ</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="params" role="tab" aria-selected="true">1. พารามิเตอร์ &amp; แหล่งแสง <span class="badge" id="changedBadge" hidden>0</span></button>
+      <button class="tab-btn" data-tab="overview" role="tab" aria-selected="false">2. ผลลัพธ์: 3D &amp; สเปกตรัม</button>
+      <button class="tab-btn" data-tab="peaks" role="tab" aria-selected="false">3. ผลลัพธ์: พีค &amp; ปลายทางรังสี (5.4–5.5)</button>
+      <button class="tab-btn" data-tab="optics" role="tab" aria-selected="false">4. ระบบแสง &amp; ความไว (5.2, 5.3, S2/S4, 5.7)</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="meta-strip">
+    <span id="engine">กำลังเตรียมข้อมูล Optiland …</span>
+    <span id="status"></span>
+  </div>
+  <div id="messages"></div>
+
+  <details id="csvBox" class="lab-details" hidden>
+    <summary><span id="csvTitle">CSV</span><button type="button" class="small" id="btnCloseCsv">ปิด</button></summary>
+    <div class="details-body">
+      <textarea id="csvText" readonly style="width:100%;height:140px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);padding:6px;"></textarea>
+    </div>
+  </details>
+
+  <!-- Compact 3-check summary strip (replaces verbose Section 8 table & removes 5.10) -->
+  <div class="checks-strip" id="checksStrip"></div>
+
+  <!-- TAB 1: Overview (3D + Spectrum + Zooms) -->
+  <section class="tab-panel" id="tab-overview">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">ภาพสามมิติ (พื้นผิวและรังสีจาก Optiland)</h2>
+        <div class="card-controls">
+          <label><input type="checkbox" id="showOther" checked> อันดับอื่น (0, −1, +2)</label>
+          <label><input type="checkbox" id="showBlocked" checked> รังสีถูกบัง/ชนผนัง</label>
+          <label><input type="checkbox" id="showTubes" checked> ผนังท่อ</label>
+          <button type="button" class="small" id="btnResetCam">รีเซ็ตมุมกล้อง</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="views">
+          <div class="view">
+            <div class="cap"><span>มุมมองบนลงล่าง (−y; แนวนอน = z, แนวตั้ง = x)</span><span>ล้อเมาส์ซูม / ลากเลื่อน</span></div>
+            <canvas id="cvTop"></canvas>
+          </div>
+          <div class="view">
+            <div class="cap"><span>มุมมองเฉียง (3D)</span><span>ลากหมุน / ล้อเมาส์ซูม</span></div>
+            <canvas id="cvIso"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="card-foot" id="sceneNote"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title" id="spectrumTitle">สเปกตรัมจาก Optiland · ความยาวคลื่น (nm)</h2>
+        <output id="nmRead" class="readout">ชี้บนกราฟเพื่ออ่านค่า λ และ I</output>
+      </div>
+      <div class="card-body">
+        <p class="muted small" id="spectrumMethod" style="margin:0 0 6px;"></p>
+        <div class="scroll" id="mainPlotWrap"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title" id="zoomTitle">กราฟขยายรายเส้น (±40 px รอบพีค)</h2>
+        <span class="muted small">เส้นสี = histogram 1 px · เส้นดำ = FWHM · ● centroid · ┄ S3</span>
+      </div>
+      <div class="card-body">
+        <div class="zooms-grid" id="zoomsWrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: Parameters & Light Sources -->
+  <section class="tab-panel active" id="tab-params">
+    <div class="params-layout">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">พารามิเตอร์แบบจำลอง (<span id="paramCount">0</span> รายการ)</h2>
+          <div class="card-controls">
+            <input type="text" id="paramSearch" class="search-input" placeholder="ค้นหาพารามิเตอร์…">
+          </div>
+        </div>
+        <div class="card-body" style="padding-bottom:4px;">
+          <div class="pills" id="paramGroupPills" style="margin-bottom:8px;"></div>
+          <div class="scroll table-scroll-y">
+            <table id="paramTable">
+              <thead>
+                <tr>
+                  <th style="width:26%">ชื่อ</th>
+                  <th style="width:16%">ค่า</th>
+                  <th style="width:9%">หน่วย</th>
+                  <th style="width:11%" class="num">default</th>
+                  <th>หมายเหตุ</th>
+                  <th style="width:52px"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">แหล่งแสง (ความยาวคลื่นที่จำลอง)</h2>
+            <div class="card-controls">
+              <button type="button" class="small" id="btnAddLine">+ เพิ่มเส้น</button>
+              <button type="button" class="small" id="btnResetLines">คืนค่า default</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="scroll">
+              <table id="lineTable">
+                <thead>
+                  <tr>
+                    <th>ชื่อ</th>
+                    <th class="num">λ (nm)</th>
+                    <th class="num">default (nm)</th>
+                    <th style="width:44px"></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <label for="checkNm">λ ตรวจหน่วย (ข้อ 5.3):</label>
+                <input type="number" id="checkNm" step="any" style="width:95px;">
+                <span>nm <span class="muted small">(default <span id="checkNmDef"></span> nm)</span></span>
+              </div>
+              <button type="button" class="primary small" id="btnGoResults">ไปดูผลลัพธ์ (3D &amp; สเปกตรัม) →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Peaks & Ray Fates (5.4 - 5.5) -->
+  <section class="tab-panel" id="tab-peaks">
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title" id="peaksTitle">5.5 พีคบนเซนเซอร์ เทียบสมการ S3, S5, S6</h2>
+      </div>
+      <div class="card-body">
+        <div id="peaksTableWrap"></div>
+      </div>
+      <div class="card-foot">
+        centroid = ค่าเฉลี่ยถ่วงความเข้มของตำแหน่งรังสี (ชุดภาพ) ที่ตกบนชิป · FWHM จาก histogram ช่องละ 1 px รวมทุกแถว (ไม่ปรับเรียบ) · กว้างเต็ม = ช่วง x ของรังสีทั้งหมด · FWHM (nm) = FWHM (px) × dλ/dx จาก chief ray ที่ λ ± 0.5 nm
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">5.4 ปลายทางของรังสีแต่ละอันดับ (สองชุดรังสี)</h2>
+        <div class="card-controls">
+          <div class="pills" id="orderSetPills">
+            <button type="button" class="pill active" data-set="image">ชุดภาพ (แสงจริง)</button>
+            <button type="button" class="pill" data-set="check">ชุดตรวจ (เต็มรูรับแสง)</button>
+            <button type="button" class="pill" data-set="all">ทั้งหมด</button>
+          </div>
+          <div class="pills" id="orderNumPills"></div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="scroll table-scroll-y" id="ordersTableWrap"></div>
+      </div>
+      <div class="card-foot">
+        ชุดภาพ = รังสีจริงจากแหล่งแสงผ่าน slit (ใช้สร้างภาพ พีค FWHM และตรวจช่วง λ) · ชุดตรวจ = ยิงเต็มรูรับแสงอะโครแมตเพื่อตรวจการบัง/ชนผนังที่เป็นไปได้ทั้งหมด
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: Optical System & Sensitivity (5.2, 5.3, S2/S4, 5.7) -->
+  <section class="tab-panel" id="tab-optics">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title" id="unitCheckTitle">5.3 ตรวจหน่วย: รังสีตามแกนผ่านเกรตติง</h2>
+        </div>
+        <div class="card-body" id="unitCheckWrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">สมการอ้างอิง S2, S4 และอะโครแมต</h2>
+        </div>
+        <div class="card-body" id="s2s4Wrap"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">อะโครแมต: EFL และจุดโฟกัสหน้าแยกตามความยาวคลื่น</h2>
+      </div>
+      <div class="card-body" id="achromatWrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title" id="surfacesTitle">5.2 รายการพื้นผิวใน Optiland — ระบบหลัก</h2>
+      </div>
+      <div class="card-body" id="surfacesWrap"></div>
+      <div class="card-foot" id="surfacesNote"></div>
+    </div>
+
+    <details class="lab-details" id="sensDetails">
+      <summary>
+        <span>5.7 ความไวต่อความคลาดเคลื่อนการประกอบ (d และ θc) — พับเก็บไว้ (กดเพื่อดู)</span>
+        <span class="muted small" id="sensSummary"></span>
+      </summary>
+      <div class="details-body" id="sensWrap"></div>
+    </details>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---------------------------------------------------------------- state
+  let DEF = null, PARAMS = [], LINES = [], RESULT = null;
+  let activeTab = "params";
+  let paramGroupFilter = "all";
+  let paramSearchText = "";
+  let orderSetFilter = "image";
+  let orderNumFilter = "all";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (v, d = 3) => (v === null || v === undefined || Number.isNaN(v)) ? "–" :
+    (typeof v === "number" ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : esc(v));
+  const pf = (b) => b ? '<span class="pass">ผ่าน</span>' : '<span class="fail">ไม่ผ่าน</span>';
+  const ordName = (o) => (o > 0 ? "+" : "") + o;
+
+  // ---------------------------------------------------------------- tabs
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      const on = btn.dataset.tab === tab;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach(p => {
+      p.classList.toggle("active", p.id === "tab-" + tab);
+    });
+    if (tab === "overview" && RESULT) {
+      requestAnimationFrame(() => resizeAllViews());
+    }
+  }
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+  $("btnGoResults").addEventListener("click", () => switchTab("overview"));
+
+  // ---------------------------------------------------------------- parameters & lines
+  function updateChangedBadge() {
+    const n = PARAMS.filter(p => String(p.value) !== String(p.default)).length;
+    const badge = $("changedBadge");
+    badge.textContent = "แก้ " + n;
+    badge.hidden = n === 0;
+  }
+
+  function renderParamGroupPills() {
+    const groups = [];
+    for (const p of PARAMS) if (!groups.includes(p.group)) groups.push(p.group);
+    const shortLabel = (g) => g.replace(/\s*\(.*?\)/g, "").replace("เลนส์ทำลำแสงขนาน: ", "").replace("ระยะตามแกนหลัก", "ระยะตามแกน");
+    const pills = [
+      `<button type="button" class="pill ${paramGroupFilter === "all" ? "active" : ""}" data-group="all">ทั้งหมด (${PARAMS.length})</button>`,
+      ...groups.map(g => {
+        const cnt = PARAMS.filter(p => p.group === g).length;
+        return `<button type="button" class="pill ${paramGroupFilter === g ? "active" : ""}" data-group="${esc(g)}">${esc(shortLabel(g))} (${cnt})</button>`;
+      })
+    ];
+    $("paramGroupPills").innerHTML = pills.join("");
+    $("paramGroupPills").querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        paramGroupFilter = btn.dataset.group;
+        renderParamGroupPills();
+        renderParams();
+      });
+    });
+  }
+
+  function inputFor(p, changed) {
+    const v = p.value;
+    const cls = changed ? ' class="changed"' : "";
+    if (p.kind === "bool") {
+      return `<select${cls} data-key="${esc(p.key)}"><option value="1" ${+v ? "selected" : ""}>เปิด (1)</option><option value="0" ${+v ? "" : "selected"}>ปิด (0)</option></select>`;
+    }
+    if (p.kind === "select") {
+      return `<select${cls} data-key="${esc(p.key)}">${p.options.map(o => `<option value="${esc(o)}" ${+o === +v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    }
+    if (p.kind === "text" || p.kind === "list") {
+      return `<input type="text"${cls} data-key="${esc(p.key)}" value="${esc(v)}">`;
+    }
+    return `<input type="number" step="any"${cls} data-key="${esc(p.key)}" value="${esc(v)}">`;
+  }
+
+  function renderParams() {
+    const q = paramSearchText.trim().toLowerCase();
+    const list = PARAMS.filter(p => {
+      if (paramGroupFilter !== "all" && p.group !== paramGroupFilter) return false;
+      if (q && !(p.name.toLowerCase().includes(q) || p.key.toLowerCase().includes(q) || (p.note || "").toLowerCase().includes(q) || p.group.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    $("paramCount").textContent = list.length;
+    const tb = $("paramTable").querySelector("tbody");
+    let html = "", g = null;
+    for (const p of list) {
+      if (p.group !== g) { g = p.group; html += `<tr class="group"><td colspan="6">[${esc(g)}]</td></tr>`; }
+      const changed = String(p.value) !== String(p.default);
+      html += `<tr>
+        <td>${esc(p.name)}</td>
+        <td>${inputFor(p, changed)}</td>
+        <td>${esc(p.unit)}</td>
+        <td class="num">${esc(p.default)}</td>
+        <td class="small muted">${esc(p.note)}</td>
+        <td><button type="button" class="small" data-reset="${esc(p.key)}" title="คืนค่า default">คืนค่า</button></td>
+      </tr>`;
+    }
+    if (!list.length) html = `<tr><td colspan="6" class="muted" style="text-align:center;padding:14px;">ไม่พบพารามิเตอร์ที่ตรงกับคำค้นหา</td></tr>`;
+    tb.innerHTML = html;
+    tb.querySelectorAll("[data-key]").forEach(el => el.addEventListener("change", () => {
+      const p = PARAMS.find(item => item.key === el.dataset.key);
+      if (!p) return;
+      p.value = el.value;
+      el.classList.toggle("changed", String(p.value) !== String(p.default));
+      updateChangedBadge();
+    }));
+    tb.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", () => {
+      const p = PARAMS.find(item => item.key === b.dataset.reset);
+      if (!p) return;
+      p.value = p.default;
+      renderParams();
+      updateChangedBadge();
+    }));
+    updateChangedBadge();
+  }
+
+  function renderLines() {
+    const tb = $("lineTable").querySelector("tbody");
+    tb.innerHTML = LINES.map((l, i) => {
+      const d = DEF.lines[i];
+      return `<tr>
+        <td><input type="text" data-i="${i}" data-f="label" value="${esc(l.label)}"></td>
+        <td><input type="number" step="any" data-i="${i}" data-f="nm" value="${esc(l.nm)}"></td>
+        <td class="num muted">${d ? esc(d.label) + " " + esc(d.nm) : "–"}</td>
+        <td><button type="button" class="small" data-del="${i}">ลบ</button></td>
+      </tr>`;
+    }).join("");
+    tb.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", () => {
+      const l = LINES[+el.dataset.i], f = el.dataset.f;
+      if (!l) return;
+      l[f] = f === "label" ? el.value : (el.value === "" ? "" : el.value);
+    }));
+    tb.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+      LINES.splice(+b.dataset.del, 1);
+      renderLines();
+    }));
+  }
+
+  $("paramSearch").addEventListener("input", (e) => {
+    paramSearchText = e.target.value;
+    renderParams();
+  });
+  $("btnResetAll").addEventListener("click", () => {
+    if (!DEF) return;
+    PARAMS.forEach(p => { p.value = p.default; });
+    LINES = DEF.lines.map(l => ({ ...l }));
+    $("checkNm").value = DEF.check_nm;
+    renderParams();
+    renderLines();
+  });
+  $("btnResetLines").addEventListener("click", () => {
+    if (!DEF) return;
+    LINES = DEF.lines.map(l => ({ ...l }));
+    renderLines();
+  });
+  $("btnAddLine").addEventListener("click", () => {
+    LINES.push({ label: "", nm: "", measured_px: null, use_fit: false });
+    renderLines();
+  });
+
+  // ---------------------------------------------------------------- engine (FastAPI / Pyodide / Embedded snapshot fallback)
+  const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/";
+  let ENGINE = null, PY = null, pyReady = null;
+  const engineMsg = (t) => { $("engine").textContent = t; };
+
+  function getEmbeddedSnapshot() {
+    try {
+      const el = $("embedded-snapshot"); if (!el) return null; const raw = el.textContent.trim();
+      if (!raw || raw === "__SNAPSHOT_JSON__") return null;
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
+
+  async function tryServer() {
+    try {
+      const r = await fetch("api/defaults");
+      if (!r.ok) return null;
+      const ct = r.headers.get("content-type") || "";
+      if (!ct.includes("json")) return null;
+      return await r.json();
+    } catch (e) { return null; }
+  }
+
+  function loadScript(src) {
+    return new Promise((ok, bad) => {
+      const el = document.createElement("script");
+      el.src = src;
+      el.onload = ok;
+      el.onerror = () => bad(new Error("โหลดไม่ได้: " + src));
+      document.head.appendChild(el);
+    });
+  }
+
+  async function fetchJsonWithProgress(url, label) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("โหลด " + url + " ไม่ได้ (" + r.status + ")");
+    const total = +r.headers.get("Content-Length") || 0;
+    const reader = r.body.getReader();
+    const parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      engineMsg(`${label} … ${(got / 1048576).toFixed(1)}${total ? " / " + (total / 1048576).toFixed(1) : ""} MB`);
+    }
+    return JSON.parse(await new Blob(parts).text());
+  }
+
+  async function bootPyodide() {
+    engineMsg("กำลังโหลด Pyodide (Python ในเบราว์เซอร์) …");
+    await loadScript(PYODIDE_URL + "pyodide.js");
+    const py = await loadPyodide({ indexURL: PYODIDE_URL });
+    engineMsg("กำลังโหลด NumPy, SciPy, pandas, PyYAML …");
+    await py.loadPackage(["numpy", "scipy", "pandas", "pyyaml"]);
+    const site = py.runPython("import site; site.getsitepackages()[0]");
+    const root = "/home/pyodide/proj";
+    const bundle = await fetchJsonWithProgress("optiland_bundle.json", "กำลังโหลด Optiland 0.6.3 และโค้ดแบบจำลอง");
+    const dirs = new Set();
+    const put = (rel, data) => {
+      const full = rel.startsWith("backend/") ? root + "/" + rel : site + "/" + rel;
+      const d = full.slice(0, full.lastIndexOf("/"));
+      if (!dirs.has(d)) { py.FS.mkdirTree(d); dirs.add(d); }
+      py.FS.writeFile(full, data);
+    };
+    for (const [rel, txt] of Object.entries(bundle.text)) put(rel, txt);
+    for (const [rel, b64] of Object.entries(bundle.binary)) put(rel, Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+    py.runPython(`import sys; sys.path.insert(0, "${root}")`);
+    engineMsg("กำลัง import Optiland …");
+    py.runPython("from backend import pyodide_entry as _E");
+    PY = py;
+    engineMsg(`พร้อม: Optiland ${py.runPython("import importlib.metadata as m; m.version('optiland')")} ใน Pyodide ${py.version} — กด “คำนวณ” เพื่อรันใหม่`);
+    return py;
+  }
+
+  async function loadDefaults() {
+    const srv = await tryServer();
+    if (srv) {
+      ENGINE = "server";
+      DEF = srv;
+      engineMsg("เครื่องคำนวณ: เซิร์ฟเวอร์ FastAPI + Optiland");
+    } else {
+      let snap = null;
+      let canUsePyodide = false;
+      try {
+        const r = await fetch("snapshot.json");
+        if (r.ok) {
+          snap = await r.json();
+          canUsePyodide = true;
+        }
+      } catch (e) { /* fallback to embedded snapshot */ }
+
+      if (!snap) {
+        snap = getEmbeddedSnapshot();
+        ENGINE = "snapshot";
+        engineMsg("โหมดแสดงผลข้อมูลจริงจาก Optiland (snapshot) — นำไฟล์นี้ไปวางแทน index.html บน GitHub Pages เพื่อเปิดคำนวณใหม่ผ่าน Pyodide");
+      } else {
+        ENGINE = "pyodide";
+        pyReady = bootPyodide().catch(e => {
+          engineMsg("โหลด Optiland ในเบราว์เซอร์ไม่สำเร็จ: " + e.message + " — แสดงผลค่า default ที่คำนวณไว้");
+          throw e;
+        });
+        pyReady.catch(() => {});
+      }
+
+      if (!snap) throw new Error("ไม่พบข้อมูลเริ่มต้น (snapshot)");
+      DEF = snap.defaults;
+      RESULT = snap.result;
+    }
+
+    PARAMS = DEF.params.map(p => ({ ...p, value: p.default }));
+    LINES = DEF.lines.map(l => ({ ...l }));
+    $("checkNm").value = DEF.check_nm;
+    $("checkNmDef").textContent = DEF.check_nm;
+    renderParamGroupPills();
+    renderParams();
+    renderLines();
+
+    if (RESULT) {
+      $("status").textContent = "ข้อมูลค่า default (" + (RESULT.snapshot_note ? "Optiland snapshot" : "Optiland") + ")";
+      showResult(RESULT);
+      return false;
+    }
+    return true;
+  }
+
+  async function runEngine(req) {
+    if (ENGINE === "server") {
+      return await (await fetch("api/compute", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) })).json();
+    }
+    if (ENGINE === "snapshot") {
+      throw new Error("โหมดพรีวิวนี้แสดงข้อมูลที่คำนวณไว้จาก Optiland — หากต้องการคำนวณค่าพารามิเตอร์ใหม่แบบสด ให้เปิดไฟล์นี้บน GitHub Pages (ที่มี optiland_bundle.json) หรือเซิร์ฟเวอร์ FastAPI");
+    }
+    $("status").textContent = "รอ Optiland ในเบราว์เซอร์โหลดเสร็จ …";
+    const py = await pyReady;
+    $("status").textContent = "กำลังคำนวณด้วย Optiland (ประมาณ 5–30 วินาที) …";
+    await new Promise(r => setTimeout(r, 50));
+    py.globals.set("_req", JSON.stringify(req));
+    return JSON.parse(py.runPython("_E.compute_json(_req)"));
+  }
+
+  async function compute() {
+    $("messages").innerHTML = "";
+    const values = Object.fromEntries(PARAMS.map(p => [p.key, p.value]));
+    const t0 = performance.now();
+    $("btnCompute").disabled = true;
+    $("status").textContent = "กำลังคำนวณด้วย Optiland …";
+    let r;
+    try {
+      r = await runEngine({ values, lines: LINES, check_nm: parseFloat($("checkNm").value) });
+    } catch (e) {
+      $("btnCompute").disabled = false;
+      $("status").textContent = "";
+      $("messages").innerHTML = `<div class="msg">${esc(e.message || e)}</div>`;
+      return;
+    }
+    $("btnCompute").disabled = false;
+    $("status").textContent = "";
+    const warn = (r.warnings || []).map(w => `<div class="msg">คำเตือน: ${esc(w)}</div>`).join("");
+    if (!r.ok) {
+      $("messages").innerHTML = (r.errors || []).map(e => `<div class="msg err">${esc(e)}</div>`).join("") + warn;
+      return;
+    }
+    $("messages").innerHTML = warn;
+    $("status").textContent = `เสร็จใน ${((performance.now() - t0) / 1000).toFixed(1)} s (${ENGINE === "server" ? "เซิร์ฟเวอร์" : "Pyodide"} ${r.elapsed_s} s)`;
+    showResult(r);
+    switchTab("overview");
+  }
+  $("btnCompute").addEventListener("click", compute);
+
+  // ---------------------------------------------------------------- colours (display only)
+  function lamColor(nm) {
+    let r = 0, g = 0, b = 0;
+    if (nm < 440) { r = -(nm - 440) / 60; b = 1; }
+    else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+    else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+    else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+    else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+    else { r = 1; }
+    const k = 0.8;
+    return new THREE.Color(Math.min(1, r) * k, Math.min(1, g) * k, Math.min(1, b) * k);
+  }
+  const lamCss = (nm) => "#" + lamColor(nm).getHexString();
+  const lamText = (nm) => "#" + lamColor(nm).multiplyScalar(0.72).getHexString();
+
+  // ---------------------------------------------------------------- results rendering
+  function makeTable(head, rows) {
+    return `<div class="scroll"><table><thead><tr>${head.map(h => `<th${h[1] ? ' class="num"' : ""}>${h[0]}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${head[i][1] ? ' class="num"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function renderOrderTable(r) {
+    const P = r.params_used;
+    const setName = (x) => x === "image" ? `ชุดภาพ (${P.img_nx}×${P.img_ny})` : `ชุดตรวจ (${P.chk_nx}×${P.chk_ny}×${P.pupil_n}²)`;
+    const filtered = r.orders.filter(o => {
+      if (orderSetFilter !== "all" && o.set !== orderSetFilter) return false;
+      if (orderNumFilter !== "all" && String(o.order) !== orderNumFilter) return false;
+      return true;
+    });
+    $("ordersTableWrap").innerHTML = makeTable(
+      [["ชุดรังสี"], ["อันดับ"], ["λ (nm)", 1], ["จำนวนรังสี", 1], ["ปลายทาง (% ของรังสี)"], ["พิกเซลบนชิป (px)", 1], ["x นอกชิป (mm)", 1]],
+      filtered.map(o => [
+        setName(o.set),
+        ordName(o.order),
+        fmt(o.lam_nm, 2),
+        o.n.toLocaleString("en-US"),
+        o.fates.map(f => `${esc(f.label)} ${fmt(f.pct, 1)}%`).join("<br>"),
+        o.px_min === null ? "–" : `${fmt(o.px_min, 1)}–${fmt(o.px_max, 1)}`,
+        fmt(o.offchip_x_mm, 2)
+      ])
+    );
+  }
+
+  function renderOrderNumPills(r) {
+    const ords = [...new Set(r.orders.map(o => o.order))];
+    $("orderNumPills").innerHTML = [
+      `<button type="button" class="pill ${orderNumFilter === "all" ? "active" : ""}" data-ord="all">ทุกอันดับ</button>`,
+      ...ords.map(o => `<button type="button" class="pill ${orderNumFilter === String(o) ? "active" : ""}" data-ord="${o}">m = ${ordName(o)}</button>`)
+    ].join("");
+    $("orderNumPills").querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        orderNumFilter = btn.dataset.ord;
+        renderOrderNumPills(RESULT);
+        renderOrderTable(RESULT);
+      });
+    });
+  }
+
+  $("orderSetPills").querySelectorAll(".pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      orderSetFilter = btn.dataset.set;
+      $("orderSetPills").querySelectorAll(".pill").forEach(b => b.classList.toggle("active", b === btn));
+      if (RESULT) renderOrderTable(RESULT);
+    });
+  });
+
+  function showResult(r) {
+    RESULT = r;
+    const P = r.params_used;
+    const peaks = r.peaks;
+    const allS3 = peaks.every(p => p.pass_S3);
+    const maxDiffPx = peaks.length ? Math.max(...peaks.map(p => Math.abs(p.diff_px ?? Infinity))) : 0;
+
+    $("versions").textContent = `· Optiland ${r.versions.optiland} · NumPy ${r.versions.numpy} · SciPy ${r.versions.scipy}`;
+
+    // Compact 3-check strip (5.10 removed)
+    $("checksStrip").innerHTML = `
+      <div class="check-card">
+        <div class="check-top"><span>มุมเลี้ยวเบน Optiland vs S1 (≤ 0.001°)</span>${pf(r.unit_check.passed)}</div>
+        <div class="check-detail">λ = ${fmt(r.unit_check.lam_nm, 2)} nm · ต่าง ${fmt(r.unit_check.diff_deg, 7)}°</div>
+      </div>
+      <div class="check-card">
+        <div class="check-top"><span>พิกเซล Optiland vs S3 (≤ 5 px)</span>${pf(allS3)}</div>
+        <div class="check-detail">ต่างสูงสุด ${fmt(maxDiffPx, 3)} px จาก ${peaks.length} เส้นสเปกตรัม</div>
+      </div>
+      <div class="check-card">
+        <div class="check-top"><span>ช่วง ${P.lam1_nm}–${P.lam2_nm} nm บนเซนเซอร์ครบ</span>${pf(r.range_check.passed)}</div>
+        <div class="check-detail">chief ray ${r.range_check.chief_on_chip}/${r.range_check.n} · ${r.range_check.edge.map(e => `${e.lam_nm} nm: px ${fmt(e.px_min, 0)}–${fmt(e.px_max, 0)}`).join(", ")}</div>
+      </div>
+    `;
+
+    if (r.notes && r.notes.length) {
+      $("messages").innerHTML += r.notes.map(n => `<div class="msg">${esc(n)}</div>`).join("");
+    }
+
+    // Tab 3: Peaks (5.5) & Orders (5.4)
+    $("peaksTitle").textContent = `5.5 พีคบนเซนเซอร์ (อันดับ ${ordName(P.m)}) เทียบสมการ S3, S5, S6`;
+    $("peaksTableWrap").innerHTML = makeTable(
+      [["เส้น"], ["λ (nm)", 1], ["centroid (px)", 1], ["chief ray (px)", 1], ["S3 (px)", 1], ["ต่าง (px)", 1], ["≤ 5 px"],
+       ["FWHM (px)", 1], ["S5 กว้าง (px)", 1], ["กว้างเต็ม (px)", 1], ["FWHM (nm)", 1], ["S6 Δλ (nm)", 1], ["สูง (px)", 1], ["S5 สูง (px)", 1], ["dλ/dx (nm/px)", 1]],
+      peaks.map(p => [
+        `<span style="color:${lamCss(p.lam_nm)}">■</span> ${esc(p.label)}`,
+        fmt(p.lam_nm, 2), fmt(p.centroid_px, 2), fmt(p.chief_px, 2), fmt(p.S3_px, 2), fmt(p.diff_px, 2), pf(p.pass_S3),
+        fmt(p.fwhm_px, 2), fmt(p.S5_width_px, 2), fmt(p.full_width_px, 2), fmt(p.fwhm_nm, 3), fmt(p.S6_nm, 3),
+        fmt(p.height_px, 1), fmt(p.S5_height_px, 1), fmt(p.disp_nm_per_px, 4)
+      ])
+    );
+    renderOrderNumPills(r);
+    renderOrderTable(r);
+
+    // Tab 4: 5.3 Unit check, S2/S4, Achromat, 5.2 Surfaces, 5.7 Sensitivity (collapsed)
+    const u = r.unit_check;
+    $("unitCheckTitle").textContent = `5.3 ตรวจหน่วย: รังสีตามแกนที่ λ = ${fmt(u.lam_nm, 2)} nm ผ่านเกรตติง`;
+    $("unitCheckWrap").innerHTML = makeTable(
+      [["θm Optiland (°)", 1], ["θm S1 (°)", 1], ["ผลต่าง (°)", 1], ["เกณฑ์ (°)", 1], ["ผล"]],
+      [[fmt(u.theta_optiland_deg, 7), fmt(u.theta_S1_deg, 7), fmt(u.diff_deg, 9), "0.001", pf(u.passed)]]
+    );
+
+    const a = r.achromat;
+    $("s2s4Wrap").innerHTML = makeTable(
+      [["รายการ"], ["ค่า"], ["หน่วย"]],
+      [
+        ["ความหนาขอบ prescription / วัดจริง", `${fmt(a.edge_from_prescription, 3)} / ${fmt(a.edge_measured, 2)}`, "mm"],
+        ["θc จาก S2 / θc ของท่อจริง", `${fmt(r.S2_theta_c_deg, 4)} / ${fmt(P.theta_c_deg, 4)}`, "°"],
+        ["S4: f_col / ระยะ slit → อะโครแมต", `${fmt(r.S4.f_col, 3)} / ${fmt(r.S4.slit_to_achromat, 3)}`, "mm"]
+      ]
+    );
+
+    $("achromatWrap").innerHTML = makeTable(
+      [["λ (nm)", 1], ["EFL Optiland (mm)", 1], ["f_col S4 (mm)", 1], ["จุดโฟกัสหน้า z (mm)", 1], ["slit − จุดโฟกัส (mm)", 1]],
+      a.rows.map(x => [fmt(x.lam_nm, 1), fmt(x.efl, 4), fmt(P.f_col_mm, 3), fmt(x.z_front_focus, 4), fmt(x.slit_minus_focus, 4)])
+    );
+
+    $("surfacesTitle").textContent = `5.2 รายการพื้นผิวใน Optiland — ระบบหลัก (อันดับ m = ${ordName(P.m)})`;
+    $("surfacesWrap").innerHTML = makeTable(
+      [["#"], ["พื้นผิว"], ["ชนิด"], ["x (mm)", 1], ["y (mm)", 1], ["z (mm)", 1], ["ry (°)", 1], ["R (mm)", 1], ["วัสดุหลังผิว"], ["n", 1], ["รูรับแสง"]],
+      r.surfaces_main.map(s => [
+        s.idx, esc(s.name), esc(s.kind), fmt(s.x, 3), fmt(s.y, 3), fmt(s.z, 3),
+        fmt(s.ry_deg, 3), s.radius === null ? "∞" : fmt(s.radius, 3), esc(s.material), fmt(s.n, 4), esc(s.aperture)
+      ])
+    );
+    $("surfacesNote").textContent = `n ของแก้วอะโครแมตแสดงที่ λ = ${fmt(u.lam_nm, 2)} nm · ช่องคิวเวตว่าง (อากาศ ${fmt(P.ach_to_grat_mm, 1)} mm) · แหล่งแสงอยู่ที่ z = ${fmt(P.src_z_mm, 1)} mm ไม่มีเลนส์`;
+
+    // 5.7 Sensitivity (collapsed accordion)
+    const s = r.sensitivity;
+    if (s) {
+      $("sensDetails").hidden = false;
+      $("sensSummary").textContent = `ฐาน: ${s.lines.slice(0, 3).map((l, i) => `${l.nm} nm = ${fmt(s.base_px[i], 1)} px`).join(" · ")} …`;
+      const sensTab = (rows, label, unit) => makeTable(
+        [[`${label} (${unit})`, 1], ...s.lines.map(l => [`${esc(l.label)} ${l.nm}: Δpx`, 1])],
+        rows.map(x => [fmt(x.value, 4), ...x.shift.map(v => fmt(v, 2))])
+      );
+      $("sensWrap").innerHTML = `<p class="small muted" style="margin:0 0 8px;">${esc(s.note)} · ตำแหน่งฐาน (px): ${s.lines.map((l, i) => `${l.nm} nm = ${fmt(s.base_px[i], 2)}`).join(" · ")}</p>
+        <div class="grid-2">
+          <div><div class="small" style="font-weight:600;margin-bottom:4px;">เปลี่ยนระยะร่องเกรตติง d (µm)</div>${sensTab(s.d, "d", "µm")}</div>
+          <div><div class="small" style="font-weight:600;margin-bottom:4px;">เปลี่ยนมุมท่อกล้อง θc (°)</div>${sensTab(s.theta_c, "θc", "°")}</div>
+        </div>`;
+    } else {
+      $("sensDetails").hidden = true;
+    }
+
+    // Tab 1: Plots & 3D
+    drawPlot(r);
+    drawScene(r);
+  }
+
+  // ---------------------------------------------------------------- Spectrum & Zoom SVGs
+  const SVG_FONT = `font-family:Inter,'Noto Sans Thai',system-ui,sans-serif;font-variant-numeric:tabular-nums`;
+  const GRID = "#e6e6e6", AXIS = "#000", S3COL = "#555";
+  function niceStep(range, n) {
+    const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+  }
+  function stairs(vals, x0, X, Y) {
+    let d = `M${X(x0).toFixed(2)} ${Y(0).toFixed(2)}`;
+    for (let i = 0; i < vals.length; i++) {
+      const y = Y(vals[i]).toFixed(2);
+      d += `L${X(x0 + i).toFixed(2)} ${y}L${X(x0 + i + 1).toFixed(2)} ${y}`;
+    }
+    return d + `L${X(x0 + vals.length).toFixed(2)} ${Y(0).toFixed(2)}`;
+  }
+
+  function mainSvg(r) {
+    const sp = r.sensor_profile, ax = r.s7_axis, a = ax.lam_nm, n = a.length;
+    const nm = px => {
+      const t = px - ax.px0, i = Math.max(0, Math.min(n - 2, Math.floor(t)));
+      return a[i] + (t - i) * (a[i + 1] - a[i]);
+    };
+    const lo = Math.min(nm(0), nm(n)), hi = Math.max(nm(0), nm(n));
+    const X = w => 66 + 1106 * (w - lo) / (hi - lo), P = px => X(nm(px));
+    const max = Math.max(...sp.values) || 1, peaks = [];
+    for (const pl of sp.per_line) {
+      const k = pl.values.reduce((best, v, i) => v > pl.values[best] ? i : best, 0);
+      if (pl.values[k] > 0) peaks.push({ x: P(k + 0.5), w: a[k], v: sp.values[k] / max, pl });
+    }
+    const lanes = [];
+    for (const p of peaks.sort((x, y) => x.x - y.x)) {
+      p.cx = Math.max(115, Math.min(1125, p.x));
+      let j = 0;
+      while (lanes[j] > p.cx - 98) j++;
+      lanes[j] = p.cx;
+      p.row = j;
+    }
+    const top = 56 + 34 * lanes.length, base = top + 240, Y = v => base - 240 * v;
+    const stops = [[350,'#432086'],[405,'#9238ff'],[440,'#263cff'],[470,'#008aff'],[490,'#00d9f5'],[510,'#00e9a1'],[532,'#10e944'],[550,'#87e611'],[580,'#ffdc00'],[610,'#ff7800'],[645,'#ff2420'],[750,'#851835']];
+    const o = [`<defs><linearGradient id="spectrumNm" gradientUnits="userSpaceOnUse" x1="${X(350)}" x2="${X(750)}">${stops.map(([w, c]) => `<stop offset="${(w - 350) / 400}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+      <g fill="#253d53" font-size="14" text-anchor="middle">
+      <text x="66" y="20" text-anchor="start" font-weight="600">ความเข้มสัมพัทธ์</text>
+      <text x="1172" y="20" text-anchor="end" font-size="13">Optiland · สีตามความยาวคลื่น / เส้นประ S3 / ป้ายเหลือง λ จาก S7 ณ ยอดรายเส้น</text>`];
+    const step = niceStep(hi - lo, 16);
+    for (let i = Math.ceil(lo / step); i * step <= hi; i++) {
+      const x = X(i * step);
+      o.push(`<path d="M${x} 32V${base}" stroke="#e3eaf1"/><text x="${x}" y="${base + 24}">${+(i * step).toFixed(4)}</text>`);
+    }
+    for (let i = 0; i <= 5; i++) {
+      const y = Y(i / 5);
+      o.push(`<path d="M66 ${y}H1172" stroke="#ccd8e4"/><text x="44" y="${y + 4}">${(i / 5).toFixed(1)}</text>`);
+    }
+    o.push(`<path d="${stairs(sp.values.map(v => v / max), 0, P, Y)}Z" fill="url(#spectrumNm)" stroke="#17283f" stroke-width="1.05"/>
+      <rect x="66" y="${base + 2}" width="1106" height="5" fill="url(#spectrumNm)"/>
+      <text x="619" y="${base + 50}" font-size="16" font-weight="600">ความยาวคลื่น λ (nm)</text>`);
+    for (const p of r.peaks) if (p.S3_px != null && p.S3_px >= 0 && p.S3_px <= n) {
+      o.push(`<path d="M${P(p.S3_px)} ${top}V${base}" stroke="#586276" stroke-dasharray="4 4"/>`);
+    }
+    for (const { x, cx, row, v, w, pl } of peaks) {
+      const y = top - 40 - row * 34;
+      o.push(`<g><title>${esc(pl.label)} ${pl.lam_nm} nm · S7 ${w.toFixed(2)} nm · I = ${v.toFixed(4)}</title>
+        <path d="M${x} ${Y(v)}L${cx} ${y + 24}" stroke="#536375"/>
+        <circle cx="${x}" cy="${Y(v)}" r="2.5" fill="#14243b"/>
+        <rect x="${cx - 45}" y="${y}" width="90" height="24" rx="5" fill="#ffe459" stroke="#6c5817"/>
+        <text x="${cx}" y="${y + 16}" fill="#172133" font-size="13.5" font-weight="700">${w.toFixed(2)} nm</text></g>`);
+    }
+    o.push('</g>');
+    return { w: 1200, h: base + 64, body: o.join(''), lo, hi };
+  }
+
+  function zoomSvg(z, gmax) {
+    const W = 290, H = 205, L = 42, R = 10, T = 36, B = 46, n = z.values.length;
+    const xa = z.x0, xb = z.x0 + n, YMAX = 1.15;
+    const X = (x) => L + (x - xa) / (xb - xa) * (W - L - R);
+    const Y = (y) => T + (1 - y / YMAX) * (H - T - B);
+    const o = [], col = lamCss(z.lam_nm);
+    const sx = niceStep(xb - xa, 4);
+    for (let t = Math.ceil(xa / sx) * sx; t <= xb; t += sx) {
+      o.push(`<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="${GRID}"/><text x="${X(t)}" y="${H - B + 13}" text-anchor="middle" style="font-size:10px">${t}</text>`);
+    }
+    for (let y = 0; y <= 1.0001; y += 0.5) {
+      o.push(`<line x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}" stroke="${GRID}"/><text x="${L - 4}" y="${Y(y) + 3}" text-anchor="end" style="font-size:10px">${y.toFixed(1)}</text>`);
+    }
+    o.push(`<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="${AXIS}"/>`);
+    o.push(`<path d="${stairs(z.values.map(v => v / gmax), z.x0, X, Y)}" fill="none" stroke="${col}" stroke-width="1.4"/>`);
+    const hy = Y(z.half / gmax);
+    o.push(`<line x1="${L}" x2="${W - R}" y1="${hy}" y2="${hy}" stroke="#999" stroke-width="0.7" stroke-dasharray="2 2"/>`,
+      `<line x1="${X(z.xl)}" x2="${X(z.xr)}" y1="${hy}" y2="${hy}" stroke="#000" stroke-width="1.6"/>`,
+      `<line x1="${X(z.xl)}" x2="${X(z.xl)}" y1="${hy - 4}" y2="${hy + 4}" stroke="#000"/><line x1="${X(z.xr)}" x2="${X(z.xr)}" y1="${hy - 4}" y2="${hy + 4}" stroke="#000"/>`);
+    if (z.S3_px !== null && z.S3_px >= xa && z.S3_px <= xb) {
+      o.push(`<line x1="${X(z.S3_px)}" x2="${X(z.S3_px)}" y1="${T}" y2="${H - B}" stroke="${S3COL}" stroke-width="0.8" stroke-dasharray="4 3"/>`);
+    }
+    if (z.centroid_px !== null) {
+      o.push(`<circle cx="${X(z.centroid_px)}" cy="${Y(z.peak / gmax) - 5}" r="2.8" fill="#000"/>`);
+    }
+    o.push(
+      `<text x="${L}" y="13" style="font-weight:600;fill:${lamText(z.lam_nm)}">${esc(z.label)} ${z.lam_nm} nm</text>`,
+      `<text x="${L}" y="27" style="font-size:10.5px">FWHM ${fmt(z.fwhm_px, 2)} px = ${fmt(z.fwhm_nm, 3)} nm</text>`,
+      `<text x="${(W + L - R) / 2}" y="${H - 19}" text-anchor="middle" style="font-size:10.5px">ตำแหน่ง x (พิกเซล)</text>`,
+      `<text x="${(W + L - R) / 2}" y="${H - 6}" text-anchor="middle" style="font-size:10px">● centroid ${fmt(z.centroid_px, 2)} px · ┄ S3 ${fmt(z.S3_px, 2)} px</text>`,
+      `<text transform="translate(11 ${(H - B + T) / 2}) rotate(-90)" text-anchor="middle" style="font-size:10px">ความเข้มสัมพัทธ์</text>`
+    );
+    return { w: W, h: H, body: o.join("") };
+  }
+
+  const svgWrap = (g, extra = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.w} ${g.h}" width="${g.w}" height="${g.h}" style="${SVG_FONT};font-size:12px;background:#fff" ${extra}><rect width="${g.w}" height="${g.h}" fill="#fff"/>${g.body}</svg>`;
+  const zSorted = (r) => [...r.zooms].sort((a, b) => a.lam_nm - b.lam_nm);
+
+  function drawPlot(r) {
+    const gmax = Math.max(...r.sensor_profile.values) || 1;
+    const m = mainSvg(r), ord = ordName(r.params_used.m);
+    $("spectrumTitle").textContent = `สเปกตรัมจาก Optiland (อันดับ ${ord}) · ความยาวคลื่น (nm)`;
+    $("spectrumMethod").textContent = r.sensor_profile.method;
+    $("mainPlotWrap").innerHTML = svgWrap(m, 'class="plotsvg" preserveAspectRatio="xMinYMin meet"').replace(`width="${m.w}" height="${m.h}"`, 'width="100%"');
+    const halfW = r.zooms.length ? (r.zooms[0].values.length - 1) / 2 : 40;
+    $("zoomTitle").textContent = `กราฟขยายรายเส้น (±${halfW} px รอบพีค)`;
+    $("zoomsWrap").innerHTML = zSorted(r).map(z => `<div class="zoom-item">${svgWrap(zoomSvg(z, gmax))}</div>`).join("");
+
+    const plot = $("mainPlotWrap").querySelector(".plotsvg");
+    if (plot) {
+      plot.style.minWidth = "720px";
+      plot.addEventListener("pointermove", e => {
+        const ctm = plot.getScreenCTM();
+        if (!ctm) return;
+        const x = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse()).x;
+        if (x < 66 || x > 1172) return;
+        const w = m.lo + (x - 66) * (m.hi - m.lo) / 1106, a = r.s7_axis.lam_nm;
+        let k = 0;
+        for (let i = 1; i < a.length; i++) if (Math.abs(a[i] - w) < Math.abs(a[k] - w)) k = i;
+        $("nmRead").textContent = `λ = ${a[k].toFixed(2)} nm · I = ${(r.sensor_profile.values[k] / gmax).toFixed(4)}`;
+      });
+    }
+  }
+
+  function compositeSvg(r) {
+    const gmax = Math.max(...r.sensor_profile.values) || 1, m = mainSvg(r), zs = zSorted(r).map(z => zoomSvg(z, gmax));
+    const cols = 3, zw = zs[0]?.w || 290, zh = zs[0]?.h || 205;
+    const rowsN = Math.ceil(zs.length / cols), H = m.h + 12 + rowsN * (zh + 8);
+    let body = `<g>${m.body}</g>`;
+    const totalW = cols * zw + (cols - 1) * 10;
+    const xStart = (m.w - totalW) / 2;
+    zs.forEach((z, i) => {
+      const cx = xStart + (i % cols) * (zw + 10);
+      const cy = m.h + 12 + Math.floor(i / cols) * (zh + 8);
+      body += `<g transform="translate(${cx} ${cy})">${z.body}</g>`;
+    });
+    return svgWrap({ w: m.w, h: H, body });
+  }
+
+  async function savePng(r) {
+    const SCALE = 3, svg = compositeSvg(r), vb = svg.match(/viewBox="0 0 (\S+) (\S+)"/), w = +vb[1], h = +vb[2];
+    const img = new Image();
+    await new Promise((ok, bad) => {
+      img.onload = ok;
+      img.onerror = () => bad(new Error("แปลง SVG ไม่ได้"));
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+    const cv = document.createElement("canvas");
+    cv.width = w * SCALE; cv.height = h * SCALE;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(ok => cv.toBlob(ok, "image/png"));
+    downloadBlob("sensor_image.png", blob);
+  }
+
+  // ---------------------------------------------------------------- 3D (Three.js r128 + lightweight Orbit/Pan/Zoom)
+  const views = {};
+  let sceneCenter = new THREE.Vector3(), sceneSpan = 200;
+
+  function makeView(id, ortho) {
+    const canvas = $(id);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    renderer.setClearColor(0xffffff);
+    const scene = new THREE.Scene();
+    const cam = ortho
+      ? new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000)
+      : new THREE.PerspectiveCamera(35, 1, 0.1, 5000);
+    const state = {
+      target: new THREE.Vector3(),
+      theta: 0.92,
+      phi: 0.98,
+      radius: 260,
+      zoom: 1,
+      panX: 0,
+      panZ: 0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+    const v = { canvas, renderer, scene, cam, ortho, state };
+
+    canvas.addEventListener("pointerdown", e => {
+      state.dragging = true;
+      state.lastX = e.clientX;
+      state.lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!state.dragging) return;
+      const dx = e.clientX - state.lastX, dy = e.clientY - state.lastY;
+      state.lastX = e.clientX; state.lastY = e.clientY;
+      if (ortho) {
+        const w = canvas.clientWidth || 1;
+        const scale = (sceneSpan / state.zoom) / w;
+        state.panZ -= dx * scale;
+        state.panX += dy * scale;
+      } else {
+        state.theta -= dx * 0.008;
+        state.phi = Math.max(0.12, Math.min(Math.PI - 0.12, state.phi - dy * 0.008));
+      }
+      updateViewCamera(v);
+    });
+    const endDrag = () => { state.dragging = false; };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.12 : 0.89;
+      if (ortho) {
+        state.zoom = Math.max(0.3, Math.min(12, state.zoom / factor));
+      } else {
+        state.radius = Math.max(30, Math.min(2500, state.radius * factor));
+      }
+      updateViewCamera(v);
+    }, { passive: false });
+
+    return (views[id] = v);
+  }
+
+  function updateViewCamera(v) {
+    const w = v.canvas.clientWidth || 400, h = v.canvas.clientHeight || 300;
+    v.renderer.setSize(w, h, false);
+    const s = v.state;
+    if (v.ortho) {
+      const a = w / h, half = (sceneSpan / 2) / s.zoom;
+      v.cam.left = -half; v.cam.right = half;
+      v.cam.top = half / a; v.cam.bottom = -half / a;
+      v.cam.up.set(1, 0, 0);
+      const tx = s.target.x + s.panX, tz = s.target.z + s.panZ;
+      v.cam.position.set(tx, s.target.y + 500, tz);
+      v.cam.lookAt(tx, s.target.y, tz);
+    } else {
+      v.cam.aspect = w / h;
+      v.cam.up.set(0, 1, 0);
+      const sinP = Math.sin(s.phi);
+      v.cam.position.set(
+        s.target.x + s.radius * sinP * Math.sin(s.theta),
+        s.target.y + s.radius * Math.cos(s.phi),
+        s.target.z + s.radius * sinP * Math.cos(s.theta)
+      );
+      v.cam.lookAt(s.target);
+    }
+    v.cam.updateProjectionMatrix();
+    v.renderer.render(v.scene, v.cam);
+  }
+
+  function resetCameras() {
+    if (views.cvTop) {
+      Object.assign(views.cvTop.state, { target: sceneCenter.clone(), zoom: 1, panX: 0, panZ: 0 });
+      updateViewCamera(views.cvTop);
+    }
+    if (views.cvIso) {
+      Object.assign(views.cvIso.state, { target: sceneCenter.clone(), theta: 2.15, phi: 1.05, radius: sceneSpan * 1.18 });
+      updateViewCamera(views.cvIso);
+    }
+  }
+
+  function resizeAllViews() {
+    Object.values(views).forEach(v => updateViewCamera(v));
+  }
+
+  const GREY = 0x9a9a9a;
+  const matSurf = () => new THREE.MeshBasicMaterial({ color: 0xcfcfcf, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+  const matEdge = () => new THREE.LineBasicMaterial({ color: GREY });
+  function addMeshWithEdges(group, geom) {
+    group.add(new THREE.Mesh(geom, matSurf()));
+    group.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, 20), matEdge()));
+  }
+  function surfaceObject(s) {
+    const d = s.draw || {}, g = new THREE.Group();
+    if (s.pos) g.position.set(...s.pos);
+    if (s.ry) g.rotation.y = s.ry;
+    if (d.type === "lens_surface") {
+      const pts = d.r.map((r, i) => new THREE.Vector2(r, d.sag[i]));
+      const geo = new THREE.LatheGeometry(pts, 48); geo.rotateX(Math.PI / 2);
+      g.add(new THREE.Mesh(geo, matSurf()));
+      const ring = new THREE.EllipseCurve(0, 0, d.r[d.r.length - 1], d.r[d.r.length - 1]).getPoints(64).map(p => new THREE.Vector3(p.x, p.y, d.sag[d.sag.length - 1]));
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), matEdge()));
+      const prof = d.r.map((r, i) => new THREE.Vector3(0, r, d.sag[i])).reverse().concat(d.r.map((r, i) => new THREE.Vector3(0, -r, d.sag[i])));
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(prof), matEdge()));
+      const prof2 = d.r.map((r, i) => new THREE.Vector3(r, 0, d.sag[i])).reverse().concat(d.r.map((r, i) => new THREE.Vector3(-r, 0, d.sag[i])));
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(prof2), matEdge()));
+    } else if (d.type === "annulus") {
+      const geo = new THREE.RingGeometry(d.r_in, d.r_out, 48);
+      const m = matSurf(); m.opacity = d.on ? 0.5 : 0.12; g.add(new THREE.Mesh(geo, m));
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 1), matEdge()));
+    } else if (d.type === "box") {
+      g.position.set(...d.center); g.rotation.y = d.ry;
+      addMeshWithEdges(g, new THREE.BoxGeometry(d.w, d.h, d.t));
+    } else if (d.type === "disc") {
+      addMeshWithEdges(g, d.t ? new THREE.CylinderGeometry(d.r, d.r, d.t, 48).rotateX(Math.PI / 2).translate(0, 0, d.t / 2) : new THREE.CircleGeometry(d.r, 48));
+    } else if (d.type === "sensor") {
+      const geo = new THREE.PlaneGeometry(d.w, d.h); geo.translate(d.x0 + d.w / 2, d.y0 + d.h / 2, 0);
+      addMeshWithEdges(g, geo);
+    } else if (d.type === "rect") {
+      const geo = new THREE.PlaneGeometry(Math.max(d.w, 0.02), d.h); addMeshWithEdges(g, geo);
+      const plate = new THREE.RingGeometry(Math.max(d.h, 2), Math.max(d.h, 2) * 2.5, 4, 1, Math.PI / 4);
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(plate, 1), matEdge()));
+    } else if (d.type === "tube") {
+      const p0 = new THREE.Vector3(...d.p0), p1 = new THREE.Vector3(...d.p1), dir = p1.clone().sub(p0), len = dir.length();
+      const geo = new THREE.CylinderGeometry(d.r, d.r, len, 48, 1, true);
+      const m = new THREE.MeshBasicMaterial({ color: 0xdddddd, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
+      const tg = new THREE.Group(); tg.add(new THREE.Mesh(geo, m));
+      for (const yy of [-len / 2, len / 2]) {
+        const ring = new THREE.EllipseCurve(0, 0, d.r, d.r).getPoints(64).map(p => new THREE.Vector3(p.x, yy, p.y));
+        tg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: 0xbdbdbd })));
+      }
+      for (const sgn of [-1, 1]) {
+        tg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sgn * d.r, -len / 2, 0), new THREE.Vector3(sgn * d.r, len / 2, 0)]), new THREE.LineBasicMaterial({ color: 0xbdbdbd })));
+      }
+      tg.position.copy(p0.clone().add(p1).multiplyScalar(0.5));
+      tg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.add(tg); g.userData.tube = true;
+    } else return null;
+    return g;
+  }
+
+  function raysObject(lines, opacity) {
+    const pos = [], col = [];
+    for (const l of lines) {
+      const c = lamColor(l.lam);
+      for (let k = 0; k + 1 < l.p.length; k++) {
+        pos.push(...l.p[k], ...l.p[k + 1]);
+        col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: opacity < 1, opacity }));
+  }
+
+  function drawScene(r) {
+    if (!views.cvTop) { makeView("cvTop", true); makeView("cvIso", false); }
+    const sc = r.scene, m = sc.m;
+    const showOther = $("showOther").checked, showBlocked = $("showBlocked").checked, showTubes = $("showTubes").checked;
+    for (const v of Object.values(views)) {
+      while (v.scene.children.length) v.scene.remove(v.scene.children[0]);
+      for (const s of sc.main) {
+        const o = surfaceObject(s);
+        if (o && (showTubes || !o.userData.tube)) v.scene.add(o);
+      }
+      const ok = (l) => showBlocked || l.st === "sensor" || l.st === "off_chip";
+      v.scene.add(raysObject(sc.rays.filter(l => l.set === "image" && ok(l)), 1));
+      v.scene.add(raysObject(sc.rays.filter(l => l.set === "check" && l.order === m && ok(l)), 0.25));
+      if (showOther) v.scene.add(raysObject(sc.rays.filter(l => l.set === "check" && l.order !== m && ok(l)), 0.2));
+    }
+    const box = new THREE.Box3();
+    for (const l of sc.rays) for (const p of l.p) box.expandByPoint(new THREE.Vector3(...p));
+    sceneCenter = box.getCenter(new THREE.Vector3());
+    const sz = box.getSize(new THREE.Vector3());
+    sceneSpan = Math.max(sz.z, sz.x) * 1.08;
+    resetCameras();
+    const nImg = sc.rays.filter(l => l.set === "image").length;
+    $("sceneNote").textContent = `แสดงรังสี: ${nImg} เส้นจากชุดภาพ (อันดับ ${ordName(m)}, สีเต็ม) และ ${sc.rays.length - nImg} เส้นจากชุดตรวจเต็มรูรับแสง (จาง) · จุดหักของเส้น = จุดตัดพื้นผิวจาก Optiland`;
+  }
+
+  ["showOther", "showBlocked", "showTubes"].forEach(id => $(id).addEventListener("change", () => RESULT && drawScene(RESULT)));
+  $("btnResetCam").addEventListener("click", () => RESULT && resetCameras());
+  window.addEventListener("resize", () => RESULT && activeTab === "overview" && resizeAllViews());
+
+  // ---------------------------------------------------------------- CSV / PNG export
+  function downloadBlob(name, data) {
+    try {
+      const blob = data instanceof Blob ? data : new Blob([data], { type: "text/csv;charset=utf-8" });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u; a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+    } catch (e) { /* fallback shown in textarea */ }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = $("csvText");
+      ta.focus(); ta.select();
+      document.execCommand("copy");
+    } catch (e) {}
+  }
+
+  function exportCsv(name, rows) {
+    const csv = rows.map(r => r.map(c => {
+      const s = c === null || c === undefined ? "" : String(c);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(",")).join("\n");
+    $("csvBox").hidden = false;
+    $("csvBox").open = true;
+    $("csvText").value = csv;
+    $("csvTitle").textContent = `${name} — พร้อมดาวน์โหลดและคัดลอกแล้ว`;
+    downloadBlob(name, "\ufeff" + csv);
+    copyText(csv);
+  }
+
+  $("btnCloseCsv").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    $("csvBox").hidden = true;
+  });
+
+  $("csvPeaks").addEventListener("click", () => {
+    if (!RESULT) return;
+    exportCsv("peaks.csv", [
+      ["label", "lambda_nm", "centroid_px", "chief_px", "S3_px", "diff_px", "pass_S3", "fwhm_px", "S5_width_px", "fwhm_nm", "S6_nm", "height_px", "S5_height_px", "disp_nm_per_px"],
+      ...RESULT.peaks.map(p => [p.label, p.lam_nm, p.centroid_px, p.chief_px, p.S3_px, p.diff_px, p.pass_S3, p.fwhm_px, p.S5_width_px, p.fwhm_nm, p.S6_nm, p.height_px, p.S5_height_px, p.disp_nm_per_px])
+    ]);
+  });
+
+  $("csvProfile").addEventListener("click", () => {
+    if (!RESULT) return;
+    const sp = RESULT.sensor_profile, ax = RESULT.s7_axis, mx = Math.max(...sp.values) || 1;
+    const head = ["pixel_index", "pixel_center_px", "lambda_S7_nm", "total_relative", "total_weight", ...sp.per_line.map(l => `weight_${l.label}_${l.lam_nm}nm`)];
+    const rows = [
+      ["# " + sp.method],
+      ["# lambda_S7_nm: S7 with theta_c_deg=" + ax.params.theta_c_deg + ", F_mm=" + ax.params.F_mm + ", p_um=" + ax.params.p_um + ", xc_px=" + ax.params.xc_px + ", d_um=" + ax.params.d_um + ", m=" + ax.params.m],
+      head
+    ];
+    for (let i = 0; i < sp.values.length; i++) {
+      rows.push([i, ax.px0 + i, ax.lam_nm[i], +(sp.values[i] / mx).toFixed(6), sp.values[i], ...sp.per_line.map(l => l.values[i])]);
+    }
+    exportCsv("sensor_profile.csv", rows);
+  });
+
+  $("pngPlot").addEventListener("click", () => { if (RESULT) savePng(RESULT); });
+
+  loadDefaults()
+    .then(go => { if (go) compute(); })
+    .catch(e => { $("messages").innerHTML = `<div class="msg err">เริ่มหน้าเว็บไม่ได้: ${esc(e.message || e)}</div>`; });
+})();
+</script>
+</body>
+</html>
